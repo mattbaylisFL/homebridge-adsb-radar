@@ -54,6 +54,10 @@ Open an issue to talk it through before writing code for any of these, because t
 
 ## Releasing (maintainers)
 
+Releases are published to npm by GitHub Actions, never from a maintainer's computer.
+
 1. Bump `version` in `package.json` and add a `## x.y.z` entry to `CHANGELOG.md`. A test fails if they disagree.
 2. Merge to `main` once CI passes.
-3. `npm publish`, then create a GitHub release `vx.y.z` with the changelog entry as its notes. Homebridge requires a release with notes for every version.
+3. On GitHub, create a release with the tag `vx.y.z` and the changelog entry as its notes. Publishing the release runs `.github/workflows/publish.yml`, which tests the tagged commit and publishes it to npm.
+
+Homebridge requires a GitHub release with notes for every version, so step 3 covers that too.
