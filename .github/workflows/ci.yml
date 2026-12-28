@@ -57,16 +57,34 @@ jobs:
             console.log('installed package ok');
           "
 
+  newest-npm:
+    name: Tests with the newest npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The publish workflow uses the newest npm, so its output formats are tested here first.
+      - run: npm install -g npm@latest
+      - name: Install ffmpeg for the streaming tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci
+      - name: Syntax check and tests
+        run: npm run check
+      - name: The package can be packed
+        run: npm pack --dry-run
+
   # One stable name for the branch rule to require, whatever the matrix above looks like.
   ci-passed:
     name: CI passed
     if: always()
-    needs: [test, install]
+    needs: [test, install, newest-npm]
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job passed
         run: |
-          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.install.result }}" != "success" ]; then
+          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.install.result }}" != "success" ] || [ "${{ needs.newest-npm.result }}" != "success" ]; then
             echo "A required job did not pass."
             exit 1
           fi
