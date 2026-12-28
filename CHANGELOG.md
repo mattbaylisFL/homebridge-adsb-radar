@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.3
+- First release on npm. Fixes a test that failed under the newest npm and blocked publishing 0.10.2. No change to how the plugin runs.
+
 ## 0.10.2
 - Supported Node.js versions are now 22, 24 and 26, the versions Homebridge supports. CI tests all three.
 

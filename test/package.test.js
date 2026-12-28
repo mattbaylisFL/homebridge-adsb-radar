@@ -77,7 +77,10 @@ test('nothing personal or secret is committed', () => {
 });
 
 test('the package tarball holds what it should and nothing else', () => {
-  const out = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: root, encoding: 'utf8' }))[0];
+  const parsed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: root, encoding: 'utf8' }));
+  // Older npm prints a list with one entry; npm 12 prints an object keyed by package name.
+  const out = Array.isArray(parsed) ? parsed[0] : (parsed[pkg.name] || Object.values(parsed)[0]);
+  assert.ok(out && Array.isArray(out.files), 'npm pack --json did not list the package files');
   const names = out.files.map((f) => f.path);
   for (const must of ['index.js', 'config.schema.json', 'src/platform.js', 'homebridge-ui/server.js', 'homebridge-ui/public/index.html', 'assets/data/airlines.json', 'assets/icons/aircraft/narrowbody.svg', 'LICENSE']) {
     assert.ok(names.includes(must), `${must} is missing from the package`);
