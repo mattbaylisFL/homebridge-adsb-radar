@@ -1,0 +1,57 @@
+name: Publish to npm
+
+# Runs when a GitHub release is published. The package is built from the
+# tagged commit on GitHub's machines, so nothing from anyone's own computer
+# can end up in it.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # lets npm verify that this workflow, in this repo, is the publisher
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ github.event.release.tag_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Use an npm new enough for trusted publishing
+        run: npm install -g npm@latest
+      - name: The release tag must match the package version
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "${{ github.event.release.tag_name }}" ]; then
+            echo "Release tag ${{ github.event.release.tag_name }} does not match package.json ($version)."
+            exit 1
+          fi
+      - name: Install ffmpeg for the streaming tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci
+      - name: Syntax check and tests
+        run: npm run check
+      - name: Show exactly what will be published
+        run: npm pack --dry-run
+      - name: Publish
+        env:
+          # Only needed for the very first publish, before the package exists on
+          # npm and a trusted publisher can be set. Remove the secret afterwards.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+            echo "Publishing with the one-time token."
+          else
+            echo "Publishing as a trusted publisher."
+          fi
+          npm publish --access public
