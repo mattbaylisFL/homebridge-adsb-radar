@@ -5,12 +5,12 @@ Thanks for wanting to help. This is a small project, so the rules are short.
 ## The quick version
 
 1. Fork, branch, change, and run `npm run check`.
-2. Open a pull request. CI runs the same checks on Node 20, 22 and 24, and a pull request cannot be merged until it passes.
+2. Open a pull request. CI runs the same checks on Node 22, 24 and 26, and a pull request cannot be merged until it passes.
 3. A maintainer reviews it by hand. Allow a few days.
 
 ## Running things
 
-You need Node 20 or later. `ffmpeg` with libx264 is needed for the streaming tests; without it they are skipped locally, and CI runs them.
+You need Node 22 or later. `ffmpeg` with libx264 is needed for the streaming tests; without it they are skipped locally, and CI runs them.
 
 ```sh
 npm install
@@ -56,4 +56,4 @@ Open an issue to talk it through before writing code for any of these, because t
 
 1. Bump `version` in `package.json` and add a `## x.y.z` entry to `CHANGELOG.md`. A test fails if they disagree.
 2. Merge to `main` once CI passes.
-3. `npm publish`, then tag the commit `vx.y.z`.
+3. `npm publish`, then create a GitHub release `vx.y.z` with the changelog entry as its notes. Homebridge requires a release with notes for every version.

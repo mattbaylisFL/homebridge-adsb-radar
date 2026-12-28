@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.2
+- Supported Node.js versions are now 22, 24 and 26, the versions Homebridge supports. CI tests all three.
+
 ## 0.10.1
 - Tests, continuous integration and contributor guides. No change to how the plugin runs.
 
