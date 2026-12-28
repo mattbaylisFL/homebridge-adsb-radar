@@ -32,7 +32,7 @@ Each one can be switched off in the settings.
 
 ## Install
 
-Once the plugin is published to npm, search for `homebridge-adsb-radar` in the Homebridge UI, or:
+Search for `homebridge-adsb-radar` in the Homebridge UI, or:
 
 ```sh
 sudo npm install -g homebridge-adsb-radar
@@ -45,7 +45,7 @@ sudo npm install -g github:mattbaylisFL/homebridge-adsb-radar
 sudo hb-service restart
 ```
 
-Add `#v0.9.2` (or any tag) to the end of that address to pin a version.
+Add `#v0.10.5` (or any tag) to the end of that address to pin a version.
 
 ## Configure
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.5
+- Declares HomeKit (HAP) support in the package keywords, which the Homebridge plugin checks require. No change to how the plugin runs.
+
 ## 0.10.4
 - Releases are now built on GitHub and held on npm until a maintainer approves them, with no stored publishing token. No change to how the plugin runs.
 
