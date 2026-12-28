@@ -10,7 +10,7 @@ It reads the `aircraft.json` that readsb, tar1090 and dump1090 already serve on 
 
 ![Radar scope](docs/radar.png)
 
-*The traffic shown is simulated.*
+*The scope at 1080p on the CARTO dark map, with live weather. The traffic shown is simulated.*
 
 ## What you get in Apple Home
 
