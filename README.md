@@ -26,7 +26,7 @@ Each one can be switched off in the settings.
 
 ## Requirements
 
-- Homebridge 1.6 or later (2.x supported), Node.js 18 or later
+- Homebridge 1.6 or later (2.x supported), Node.js 22, 24 or 26
 - `ffmpeg` with `libx264` on the Homebridge machine. If you already run a camera plugin you have it. The plugin looks for `ffmpeg-for-homebridge`, then the usual install paths, then your `PATH`.
 - A receiver that serves `aircraft.json` over HTTP on your network
 
