@@ -1,0 +1,559 @@
+{
+  "pluginAlias": "AdsbRadar",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "headerDisplay": "Turns a local ADS-B receiver into a radar-scope camera and aircraft sensors. Works with anything that serves a readsb / tar1090 / dump1090 style aircraft.json, including Wingbits stations.",
+  "schema": {
+    "type": "object",
+    "required": [
+      "receiverUrl"
+    ],
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "ADS-B Radar",
+        "description": "Name of the radar camera in Apple Home."
+      },
+      "receiverUrl": {
+        "title": "Receiver data URL",
+        "type": "string",
+        "placeholder": "http://192.168.1.50/tar1090/data",
+        "description": "Folder that holds aircraft.json on your receiver. tar1090: http://HOST/tar1090/data. Wingbits station: http://HOST:8504/data. dump1090-fa: http://HOST/skyaware/data."
+      },
+      "latitude": {
+        "title": "Latitude",
+        "type": "number",
+        "description": "Centre of the scope. Use the buttons at the top of this page to fill it in, or leave empty to use the location set on the receiver."
+      },
+      "longitude": {
+        "title": "Longitude",
+        "type": "number",
+        "description": "Centre of the scope."
+      },
+      "rangeNm": {
+        "title": "Scope range (nautical miles)",
+        "type": "number",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 250
+      },
+      "overheadRadiusNm": {
+        "title": "Overhead zone radius (nautical miles)",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.1
+      },
+      "overheadMaxAltitudeFt": {
+        "title": "Overhead zone ceiling (feet)",
+        "type": "number",
+        "default": 3000,
+        "description": "Aircraft above this are ignored by the overhead sensor. Set 0 for no ceiling."
+      },
+      "overheadHoldSeconds": {
+        "title": "Overhead hold time (seconds)",
+        "type": "number",
+        "default": 20,
+        "description": "How long the sensor stays on after the last aircraft leaves the zone."
+      },
+      "camera": {
+        "title": "Radar camera",
+        "type": "boolean",
+        "default": true
+      },
+      "overheadSensor": {
+        "title": "Aircraft Overhead sensor (occupancy)",
+        "type": "boolean",
+        "default": true
+      },
+      "countSensor": {
+        "title": "Aircraft In Range count (shown as lux)",
+        "type": "boolean",
+        "default": true
+      },
+      "receiverSensor": {
+        "title": "Receiver online sensor (contact: open means offline)",
+        "type": "boolean",
+        "default": true
+      },
+      "theme": {
+        "title": "Scope colour",
+        "type": "string",
+        "default": "green",
+        "oneOf": [
+          {
+            "title": "Green",
+            "enum": [
+              "green"
+            ]
+          },
+          {
+            "title": "Amber",
+            "enum": [
+              "amber"
+            ]
+          },
+          {
+            "title": "Blue",
+            "enum": [
+              "blue"
+            ]
+          }
+        ]
+      },
+      "title": {
+        "title": "Title shown on the scope",
+        "type": "string"
+      },
+      "framesPerSecond": {
+        "title": "Frames per second",
+        "type": "integer",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 30
+      },
+      "sweepSeconds": {
+        "title": "Sweep rotation time (seconds, 0 to hide)",
+        "type": "number",
+        "default": 6
+      },
+      "trailSeconds": {
+        "title": "Trail length (seconds, 0 to hide)",
+        "type": "number",
+        "default": 90
+      },
+      "clock24h": {
+        "title": "24-hour clock",
+        "type": "boolean",
+        "default": false
+      },
+      "pollSeconds": {
+        "title": "Feed poll interval (seconds)",
+        "type": "number",
+        "default": 1,
+        "minimum": 0.5
+      },
+      "landmarks": {
+        "title": "Landmarks",
+        "type": "array",
+        "description": "Optional labelled points drawn on the scope, such as nearby airports.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Label",
+              "type": "string"
+            },
+            "latitude": {
+              "title": "Latitude",
+              "type": "number"
+            },
+            "longitude": {
+              "title": "Longitude",
+              "type": "number"
+            }
+          }
+        }
+      },
+      "ffmpegPath": {
+        "title": "ffmpeg path",
+        "type": "string",
+        "description": "Leave empty to find ffmpeg automatically."
+      },
+      "videoEncoder": {
+        "title": "Video encoder",
+        "type": "string",
+        "default": "auto",
+        "description": "auto uses the Mac's hardware encoder (h264_videotoolbox) on macOS and libx264 elsewhere. Set libx264 to force software encoding.",
+        "oneOf": [
+          {
+            "title": "Automatic",
+            "enum": [
+              "auto"
+            ]
+          },
+          {
+            "title": "libx264 (software)",
+            "enum": [
+              "libx264"
+            ]
+          },
+          {
+            "title": "h264_videotoolbox (Mac hardware)",
+            "enum": [
+              "h264_videotoolbox"
+            ]
+          }
+        ]
+      },
+      "mapStyle": {
+        "title": "Map under the scope",
+        "type": "string",
+        "default": "none",
+        "description": "Optional background map. Tiles are downloaded from the provider you choose and cached on disk. Each provider has its own terms of use. Styles marked (API key) need a free key from that provider: see Map API key below for where to sign up.",
+        "oneOf": [
+          {
+            "title": "None (classic scope)",
+            "enum": [
+              "none"
+            ]
+          },
+          {
+            "title": "CARTO Dark (API key)",
+            "enum": [
+              "carto-dark"
+            ]
+          },
+          {
+            "title": "CARTO Voyager (API key)",
+            "enum": [
+              "carto-voyager"
+            ]
+          },
+          {
+            "title": "OpenStreetMap (no key)",
+            "enum": [
+              "osm"
+            ]
+          },
+          {
+            "title": "Esri satellite imagery (no key)",
+            "enum": [
+              "esri-satellite"
+            ]
+          },
+          {
+            "title": "Esri streets (no key)",
+            "enum": [
+              "esri-streets"
+            ]
+          },
+          {
+            "title": "Stadia dark (API key)",
+            "enum": [
+              "stadia-dark"
+            ]
+          },
+          {
+            "title": "MapTiler satellite (API key)",
+            "enum": [
+              "maptiler-satellite"
+            ]
+          },
+          {
+            "title": "MapTiler dark (API key)",
+            "enum": [
+              "maptiler-dark"
+            ]
+          },
+          {
+            "title": "Custom tile URL",
+            "enum": [
+              "custom"
+            ]
+          }
+        ]
+      },
+      "mapApiKey": {
+        "title": "Map API key",
+        "type": "string",
+        "description": "Needed for the map styles marked (API key). Each provider gives a free key when you sign up: CARTO at https://carto.com/basemaps/apikey/ , Stadia Maps at https://client.stadiamaps.com/signup/ , MapTiler at https://cloud.maptiler.com/ . Also used for a custom URL containing {key}."
+      },
+      "mapCustomUrl": {
+        "title": "Custom tile URL",
+        "type": "string",
+        "placeholder": "https://example.com/tiles/{z}/{x}/{y}.png?key={key}",
+        "description": "Standard slippy-map template with {z}, {x}, {y} and optionally {key}."
+      },
+      "mapAttribution": {
+        "title": "Map attribution text",
+        "type": "string",
+        "description": "Credit line for a custom tile source. Built-in styles set this for you."
+      },
+      "mapBrightness": {
+        "title": "Map brightness",
+        "type": "number",
+        "default": 0.55,
+        "minimum": 0.1,
+        "maximum": 1,
+        "description": "Lower values dim the map so aircraft stand out."
+      },
+      "mapMaxZoom": {
+        "title": "Map maximum zoom",
+        "type": "integer",
+        "description": "Advanced. Limits the zoom level requested from the tile source."
+      },
+      "weatherRadar": {
+        "title": "Precipitation radar overlay (RainViewer, no key)",
+        "type": "boolean",
+        "default": true,
+        "description": "On by default. Draws rain and snow from RainViewer over the scope. Tile requests reveal the area around the scope to RainViewer."
+      },
+      "weatherRadarOpacity": {
+        "title": "Radar overlay opacity",
+        "type": "number",
+        "default": 0.6,
+        "minimum": 0.1,
+        "maximum": 1
+      },
+      "weather": {
+        "title": "Current weather on the scope (Open-Meteo, no key)",
+        "type": "boolean",
+        "default": true,
+        "description": "On by default. Shows temperature, sky and wind at the top of the scope. Sends the scope's coordinates, rounded, to Open-Meteo."
+      },
+      "temperatureUnit": {
+        "title": "Temperature unit",
+        "type": "string",
+        "default": "auto",
+        "oneOf": [
+          {
+            "title": "Automatic (Fahrenheit in the United States, Celsius elsewhere)",
+            "enum": [
+              "auto"
+            ]
+          },
+          {
+            "title": "Celsius",
+            "enum": [
+              "C"
+            ]
+          },
+          {
+            "title": "Fahrenheit",
+            "enum": [
+              "F"
+            ]
+          }
+        ]
+      },
+      "metarStation": {
+        "title": "METAR airport",
+        "type": "string",
+        "placeholder": "KJFK",
+        "description": "Optional four-letter ICAO airport. Shows its latest METAR and flight category (aviationweather.gov, no key)."
+      },
+      "aircraftInfo": {
+        "title": "Aircraft detail card (adsbdb.com, no key)",
+        "type": "boolean",
+        "default": true,
+        "description": "On by default. Looks up registration, type, operator and route for the nearest aircraft. Sends that aircraft's hex code and callsign to adsbdb.com."
+      },
+      "aircraftPhotos": {
+        "title": "Show an aircraft photo on the card",
+        "type": "boolean",
+        "default": true,
+        "description": "Thumbnails come from airport-data.com via adsbdb and are credited on the card."
+      },
+      "filterMinAltitudeFt": {
+        "title": "Lowest altitude to show (feet)",
+        "type": "number"
+      },
+      "filterMaxAltitudeFt": {
+        "title": "Highest altitude to show (feet)",
+        "type": "number"
+      },
+      "filterMinSpeedKt": {
+        "title": "Slowest ground speed to show (knots)",
+        "type": "number"
+      },
+      "filterMaxSpeedKt": {
+        "title": "Fastest ground speed to show (knots)",
+        "type": "number"
+      },
+      "filterAirlines": {
+        "title": "Only these airlines",
+        "type": "string",
+        "placeholder": "SWA, DAL, UAL",
+        "description": "Three-letter ICAO airline codes, matched against the start of the callsign. Leave empty for all."
+      },
+      "filterHideGround": {
+        "title": "Hide aircraft on the ground",
+        "type": "boolean",
+        "default": false
+      },
+      "audioUrl": {
+        "title": "Audio stream URL",
+        "type": "string",
+        "placeholder": "http://192.168.1.60:8000/airband",
+        "description": "Optional. Any HTTP or RTSP audio stream, such as your own airband scanner feed. Takes priority over the LiveATC feed ID."
+      },
+      "liveAtcFeed": {
+        "title": "LiveATC feed ID",
+        "type": "string",
+        "placeholder": "kjfk_twr",
+        "description": "Optional. The feed's ID from LiveATC.net (the last part of its listen link). Plays as the camera's sound. LiveATC's terms restrict use of its streams in third-party products: it is up to you to confirm your use is permitted, for example by asking LiveATC."
+      },
+      "videoQuality": {
+        "title": "Picture quality",
+        "type": "string",
+        "default": "high",
+        "oneOf": [
+          {
+            "title": "High (1080p, sharp lines and text)",
+            "enum": [
+              "high"
+            ]
+          },
+          {
+            "title": "Follow Apple Home (720p, bitrate as asked)",
+            "enum": [
+              "homekit"
+            ]
+          }
+        ],
+        "description": "High draws the scope at 1080p and uses a bitrate that keeps thin lines and text sharp, rather than the low bitrate Apple Home asks for. Follow Apple Home draws at 720p and uses the bitrate asked for."
+      },
+      "bitrateKbps": {
+        "title": "Bitrate (kbps)",
+        "type": "integer",
+        "placeholder": 8000,
+        "description": "Optional. Overrides the bitrate used in High quality (8000 at 1080p, 4500 at 720p)."
+      },
+      "aircraftIcons": {
+        "title": "Aircraft silhouettes",
+        "type": "boolean",
+        "default": true,
+        "description": "Draw each aircraft as a silhouette of its kind (light, twin prop, airliner, wide-body, helicopter and so on). Off draws plain darts."
+      },
+      "streamResolution": {
+        "title": "Stream size",
+        "type": "string",
+        "default": "full",
+        "oneOf": [
+          {
+            "title": "Full size (always send the picture as drawn)",
+            "enum": [
+              "full"
+            ]
+          },
+          {
+            "title": "As requested (send the size Apple Home asks for)",
+            "enum": [
+              "requested"
+            ]
+          }
+        ],
+        "description": "Apple Home often asks for a small picture, such as 640x360, and stretches it on screen, which blurs text. Full size ignores that and sends the picture as drawn. Choose As requested if a device will not show the picture, or to save bandwidth when viewing away from home."
+      }
+    }
+  },
+  "layout": [
+    "name",
+    "receiverUrl",
+    {
+      "type": "flex",
+      "flex-flow": "row wrap",
+      "items": [
+        "latitude",
+        "longitude"
+      ]
+    },
+    "rangeNm",
+    {
+      "type": "fieldset",
+      "title": "Overhead zone",
+      "items": [
+        "overheadRadiusNm",
+        "overheadMaxAltitudeFt",
+        "overheadHoldSeconds"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Accessories",
+      "items": [
+        "camera",
+        "overheadSensor",
+        "countSensor",
+        "receiverSensor"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Filters",
+      "expandable": true,
+      "description": "Filters apply to the scope, the list and the sensors.",
+      "items": [
+        "filterMinAltitudeFt",
+        "filterMaxAltitudeFt",
+        "filterMinSpeedKt",
+        "filterMaxSpeedKt",
+        "filterAirlines",
+        "filterHideGround"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Map",
+      "expandable": true,
+      "items": [
+        "mapStyle",
+        "mapApiKey",
+        "mapBrightness",
+        "mapCustomUrl",
+        "mapAttribution",
+        "mapMaxZoom"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Weather",
+      "expandable": true,
+      "items": [
+        "weatherRadar",
+        "weatherRadarOpacity",
+        "weather",
+        "temperatureUnit",
+        "metarStation"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Aircraft details",
+      "expandable": true,
+      "items": [
+        "aircraftInfo",
+        "aircraftPhotos"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Audio",
+      "expandable": true,
+      "items": [
+        "liveAtcFeed",
+        "audioUrl"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Scope appearance",
+      "expandable": true,
+      "items": [
+        "theme",
+        "title",
+        "videoQuality",
+        "streamResolution",
+        "aircraftIcons",
+        "framesPerSecond",
+        "sweepSeconds",
+        "trailSeconds",
+        "clock24h",
+        "landmarks"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Advanced",
+      "expandable": true,
+      "items": [
+        "pollSeconds",
+        "ffmpegPath",
+        "videoEncoder",
+        "bitrateKbps"
+      ]
+    }
+  ]
+}

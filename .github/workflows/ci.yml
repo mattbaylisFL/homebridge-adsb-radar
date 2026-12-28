@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install ffmpeg for the streaming tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci
+      - name: Syntax check and tests
+        run: npm run check
+
+  install:
+    name: Installs like a user would
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack and install the package into an empty folder
+        run: |
+          npm pack
+          mkdir /tmp/user && cd /tmp/user && npm init -y > /dev/null
+          npm install "$GITHUB_WORKSPACE"/homebridge-adsb-radar-*.tgz
+      - name: The installed plugin loads and finds its assets
+        run: |
+          cd /tmp/user
+          node -e "
+            const plugin = require('homebridge-adsb-radar');
+            if (typeof plugin !== 'function') throw new Error('plugin entry is not a function');
+            const assets = require('homebridge-adsb-radar/src/assets');
+            if (assets.airlineName('DAL1') !== 'Delta Air Lines') throw new Error('airline table missing');
+            if (!assets.aircraftIcon({ type: 'B738' })) throw new Error('aircraft icons missing');
+            console.log('installed package ok');
+          "
+
+  # One stable name for the branch rule to require, whatever the matrix above looks like.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [test, install]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job passed
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.install.result }}" != "success" ]; then
+            echo "A required job did not pass."
+            exit 1
+          fi

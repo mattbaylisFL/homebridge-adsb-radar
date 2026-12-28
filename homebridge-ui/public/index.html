@@ -1,0 +1,91 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title mb-1">Scope location</h5>
+    <p class="text-muted mb-2" id="loc-current">Checking...</p>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-primary" id="loc-receiver">Use the receiver's location</button>
+      <button type="button" class="btn btn-secondary" id="loc-device">Use this device's location</button>
+    </div>
+    <small class="form-text text-muted d-block mt-2" id="loc-note">
+      Fills in the latitude and longitude fields below. Press Save when you are done.
+    </small>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const hb = window.homebridge;
+  const current = document.getElementById('loc-current');
+  const note = document.getElementById('loc-note');
+  const btnReceiver = document.getElementById('loc-receiver');
+  const btnDevice = document.getElementById('loc-device');
+
+  let config = await hb.getPluginConfig();
+  if (!Array.isArray(config) || !config.length) {
+    config = [{ platform: 'AdsbRadar', name: 'ADS-B Radar' }];
+    await hb.updatePluginConfig(config);
+  }
+
+  const show = () => {
+    const c = config[0] || {};
+    current.textContent = Number.isFinite(c.latitude) && Number.isFinite(c.longitude)
+      ? `Currently ${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}.`
+      : 'No location set yet. Without one, the plugin uses the position your receiver reports.';
+  };
+
+  const apply = async (lat, lon, source) => {
+    // Five decimal places is about one metre.
+    config[0].latitude = Math.round(lat * 1e5) / 1e5;
+    config[0].longitude = Math.round(lon * 1e5) / 1e5;
+    // The form is hidden and shown again so it picks up the new values.
+    hb.hideSchemaForm();
+    await hb.updatePluginConfig(config);
+    hb.showSchemaForm();
+    show();
+    hb.toast.success(`Location set from ${source}. Press Save to keep it.`);
+  };
+
+  btnReceiver.addEventListener('click', async () => {
+    const url = (config[0] && config[0].receiverUrl) || '';
+    if (!url) {
+      hb.toast.warning('Enter the receiver data URL first.');
+      return;
+    }
+    hb.showSpinner();
+    try {
+      const r = await hb.request('/receiver-location', { receiverUrl: url });
+      await apply(r.latitude, r.longitude, 'the receiver');
+    } catch (e) {
+      hb.toast.error((e && e.message) || 'The receiver did not answer.');
+    } finally {
+      hb.hideSpinner();
+    }
+  });
+
+  btnDevice.addEventListener('click', () => {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      hb.toast.warning('Browsers only share location on pages opened over HTTPS. Open the Homebridge UI over HTTPS, or use the receiver button.');
+      return;
+    }
+    hb.showSpinner();
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      hb.hideSpinner();
+      await apply(pos.coords.latitude, pos.coords.longitude, 'this device');
+      note.textContent = `Accuracy about ${Math.round(pos.coords.accuracy)} m. Press Save when you are done.`;
+    }, (err) => {
+      hb.hideSpinner();
+      hb.toast.error(err && err.code === 1 ? 'Location permission was declined in the browser.' : 'This device could not work out its location.');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+
+  hb.addEventListener('configChanged', (event) => {
+    if (Array.isArray(event.data) && event.data.length) {
+      config = event.data;
+      show();
+    }
+  });
+
+  show();
+  hb.showSchemaForm();
+})();
+</script>

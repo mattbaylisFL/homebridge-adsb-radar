@@ -1,0 +1,61 @@
+{
+  "name": "homebridge-adsb-radar",
+  "displayName": "ADS-B Radar",
+  "version": "0.10.1",
+  "description": "Homebridge plugin that turns a local ADS-B receiver (tar1090 / readsb / dump1090, including Wingbits stations) into a live radar-scope camera and aircraft sensors for Apple Home.",
+  "author": {
+    "name": "Matt Baylis",
+    "url": "https://github.com/mattbaylisFL"
+  },
+  "homepage": "https://github.com/mattbaylisFL/homebridge-adsb-radar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattbaylisFL/homebridge-adsb-radar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mattbaylisFL/homebridge-adsb-radar/issues"
+  },
+  "main": "index.js",
+  "license": "MIT",
+  "keywords": [
+    "homebridge-plugin",
+    "adsb",
+    "ads-b",
+    "tar1090",
+    "readsb",
+    "dump1090",
+    "wingbits",
+    "aircraft",
+    "radar",
+    "camera",
+    "homekit"
+  ],
+  "engines": {
+    "node": ">=18.0.0",
+    "homebridge": "^1.6.0 || ^2.0.0"
+  },
+  "files": [
+    "index.js",
+    "src/",
+    "homebridge-ui/",
+    "assets/",
+    "config.schema.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/syntax-check.js && npm test",
+    "demo": "node tools/demo.js",
+    "build:assets": "node tools/build-assets.js",
+    "snapshot": "node tools/snapshot.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.60",
+    "@homebridge/plugin-ui-utils": "^2.0.0"
+  },
+  "devDependencies": {
+    "@homebridge/hap-nodejs": "^2.0.0"
+  }
+}

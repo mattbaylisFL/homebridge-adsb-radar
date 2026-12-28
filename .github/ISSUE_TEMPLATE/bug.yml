@@ -1,0 +1,32 @@
+name: Something is not working
+description: The radar camera, a sensor, the settings page or an extra misbehaves.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Log lines
+      description: Paste the "ADS-B Radar" lines from the Homebridge log. For picture problems include the "Radar stream started" and "Radar stream stopped" lines. Remove API keys and your coordinates first.
+      render: text
+  - type: input
+    attributes:
+      label: Plugin version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Homebridge and Node versions, and what it runs on
+      placeholder: Homebridge 2.6, Node 24, Mac mini / Raspberry Pi 5 / Docker
+  - type: input
+    attributes:
+      label: Receiver
+      placeholder: Wingbits, tar1090, readsb, dump1090-fa ...
+  - type: input
+    attributes:
+      label: Viewing device
+      placeholder: Apple TV 4K, iPhone, iPad ...
