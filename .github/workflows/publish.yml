@@ -19,6 +19,7 @@ jobs:
   publish:
     name: Publish ${{ github.event.release.tag_name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,9 +36,9 @@ jobs:
             echo "Release tag ${{ github.event.release.tag_name }} does not match package.json ($version)."
             exit 1
           fi
-      - name: Install ffmpeg for the streaming tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
+      # The streaming tests need ffmpeg and are skipped here. CI already ran them on
+      # this commit before it could be merged.
       - name: Syntax check and tests
         run: npm run check
       - name: Show exactly what will be published
