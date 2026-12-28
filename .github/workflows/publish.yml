@@ -2,7 +2,8 @@ name: Publish to npm
 
 # Runs when a GitHub release is published. The package is built from the
 # tagged commit on GitHub's machines, so nothing from anyone's own computer
-# can end up in it.
+# can end up in it. The version is staged, and a maintainer then approves it
+# on npmjs.com.
 on:
   release:
     types: [published]
@@ -19,6 +20,7 @@ jobs:
   publish:
     name: Publish ${{ github.event.release.tag_name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,23 +37,15 @@ jobs:
             echo "Release tag ${{ github.event.release.tag_name }} does not match package.json ($version)."
             exit 1
           fi
-      - name: Install ffmpeg for the streaming tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
+      # The streaming tests need ffmpeg and are skipped here. CI already ran them on
+      # this commit before it could be merged.
       - name: Syntax check and tests
         run: npm run check
       - name: Show exactly what will be published
         run: npm pack --dry-run
-      - name: Publish
-        env:
-          # Only needed for the very first publish, before the package exists on
-          # npm and a trusted publisher can be set. Remove the secret afterwards.
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -n "$NPM_TOKEN" ]; then
-            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
-            echo "Publishing with the one-time token."
-          else
-            echo "Publishing as a trusted publisher."
-          fi
-          npm publish --access public
+      # Stages the version on npm. It only becomes public once a maintainer approves
+      # it on npmjs.com with two-factor authentication, so this workflow alone can
+      # never release anything. Uses npm trusted publishing: no token is stored.
+      - name: Stage the release on npm
+        run: npm stage publish --access public

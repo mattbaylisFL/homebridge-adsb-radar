@@ -16,6 +16,7 @@ jobs:
   test:
     name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +28,16 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - name: Install ffmpeg for the streaming tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        # The package mirror sometimes stalls for ten minutes or more, so each try is
+        # cut off after two and a half minutes and repeated.
+        run: |
+          for attempt in 1 2 3; do
+            if sudo timeout 150 sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg'; then
+              ffmpeg -hide_banner -encoders | grep -q libx264 && exit 0
+            fi
+            echo "ffmpeg install attempt $attempt was slow or failed; retrying"
+          done
+          exit 1
       - run: npm ci
       - name: Syntax check and tests
         run: npm run check
@@ -35,6 +45,7 @@ jobs:
   install:
     name: Installs like a user would
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,6 +71,7 @@ jobs:
   newest-npm:
     name: Tests with the newest npm
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,7 +80,16 @@ jobs:
       # The publish workflow uses the newest npm, so its output formats are tested here first.
       - run: npm install -g npm@latest
       - name: Install ffmpeg for the streaming tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        # The package mirror sometimes stalls for ten minutes or more, so each try is
+        # cut off after two and a half minutes and repeated.
+        run: |
+          for attempt in 1 2 3; do
+            if sudo timeout 150 sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg'; then
+              ffmpeg -hide_banner -encoders | grep -q libx264 && exit 0
+            fi
+            echo "ffmpeg install attempt $attempt was slow or failed; retrying"
+          done
+          exit 1
       - run: npm ci
       - name: Syntax check and tests
         run: npm run check
