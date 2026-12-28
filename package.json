@@ -1,7 +1,7 @@
 {
   "name": "homebridge-adsb-radar",
   "displayName": "ADS-B Radar",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "description": "Homebridge plugin that turns a local ADS-B receiver (tar1090 / readsb / dump1090, including Wingbits stations) into a live radar-scope camera and aircraft sensors for Apple Home.",
   "author": {
     "name": "Matt Baylis",

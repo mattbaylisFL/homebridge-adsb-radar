@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.4
+- Releases are now built on GitHub and held on npm until a maintainer approves them, with no stored publishing token. No change to how the plugin runs.
+
 ## 0.10.3
 - First release on npm. Fixes a test that failed under the newest npm and blocked publishing 0.10.2. No change to how the plugin runs.
 
