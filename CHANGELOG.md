@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.7
+- Adds a donation link, shown as the Donate heart in the Homebridge UI. No change to how the plugin runs.
+
 ## 0.10.6
 - The overhead sensors now switch off at the end of the hold time even when the receiver has stopped answering. Before, they could stay on until the receiver came back.
 - A sensor that was on when Homebridge restarted is switched off at start-up instead of staying on.
