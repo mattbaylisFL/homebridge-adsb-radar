@@ -45,7 +45,7 @@ sudo npm install -g github:mattbaylisFL/homebridge-adsb-radar
 sudo hb-service restart
 ```
 
-Add `#v0.10.5` (or any tag) to the end of that address to pin a version.
+Add `#v0.10.6` (or any tag) to the end of that address to pin a version.
 
 ## Configure
 

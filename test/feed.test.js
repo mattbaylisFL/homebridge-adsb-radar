@@ -66,3 +66,62 @@ test('takes its location from the receiver when none is configured', async () =>
     await rx.close();
   }
 });
+
+// A promise that must settle within a time limit; a hung request fails the test instead of stalling it.
+const within = (p, ms, what) => Promise.race([p, wait(ms).then(() => { throw new Error(`${what} did not finish in ${ms} ms`); })]);
+
+// The request has to fail on its own; running into the test's time limit does not count.
+const failedByItself = (e) => !/did not finish/.test(e.message);
+
+test('a connection closed in the middle of an answer fails the request instead of hanging', async () => {
+  const { getJson } = require('../src/feed');
+  const rx = await mockReceiver({ aircraft: [plane()] });
+  try {
+    rx.state.fault = 'cut';
+    await assert.rejects(within(getJson(`${rx.url}/aircraft.json`, 2000), 1500, 'feed request'), failedByItself);
+    const net = require('../src/net');
+    await assert.rejects(within(net.getJson(`${rx.url}/aircraft.json`, { timeoutMs: 2000 }), 1500, 'outside-service request'), failedByItself);
+  } finally {
+    await rx.close();
+  }
+});
+
+test('polling carries on after cut connections and unusable answers', async () => {
+  const rx = await mockReceiver({ aircraft: [plane()] });
+  const feed = new AircraftFeed({ url: rx.url, latitude: HOME.lat, longitude: HOME.lon, pollSeconds: 0.5 }, silentLog);
+  try {
+    rx.state.fault = 'cut';
+    await feed.start();
+    await wait(700);
+    assert.equal(feed.aircraft.length, 0);
+    rx.state.fault = 'null'; // valid JSON, but not a receiver answer
+    await wait(700);
+    rx.state.fault = null;
+    await wait(1200);
+    assert.equal(feed.aircraft.length, 1, 'the feed recovered');
+    assert.equal(feed.online, true);
+  } finally {
+    feed.stop();
+    await rx.close();
+  }
+});
+
+test('nothing is polled after stop, even when stop arrives during a request', async () => {
+  const rx = await mockReceiver({ aircraft: [plane()] });
+  const feed = new AircraftFeed({ url: rx.url, latitude: HOME.lat, longitude: HOME.lon, pollSeconds: 0.5 }, silentLog);
+  try {
+    await feed.start();
+    await wait(200);
+    rx.state.fault = 'hang';
+    await wait(500); // a request is now waiting on the receiver
+    feed.stop();
+    rx.state.fault = null;
+    await wait(2200); // long enough for the waiting request to time out
+    const seen = rx.state.requests;
+    await wait(1200);
+    assert.equal(rx.state.requests, seen, 'no request after stop');
+  } finally {
+    feed.stop();
+    await rx.close();
+  }
+});
