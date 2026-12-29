@@ -15,11 +15,30 @@ function getBuffer(url, { timeoutMs = 8000, maxBytes = 4 * 1024 * 1024, headers 
       reject(new Error('invalid URL'));
       return;
     }
+    // Every way a request can end leads here, and only the first one counts.
+    let done = false;
+    let deadline = null;
+    const finish = (err, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(deadline);
+      if (err) reject(err);
+      else resolve(value);
+    };
     const req = lib.get(url, { timeout: timeoutMs, headers: { 'User-Agent': USER_AGENT, ...headers } }, (res) => {
       const { statusCode } = res;
       if (statusCode >= 300 && statusCode < 400 && res.headers.location && redirects > 0) {
         res.resume();
-        const next = new URL(res.headers.location, url).toString();
+        let next;
+        try {
+          next = new URL(res.headers.location, url).toString();
+        } catch (e) {
+          finish(new Error('invalid redirect'));
+          return;
+        }
+        // The redirect target now decides the outcome.
+        done = true;
+        clearTimeout(deadline);
         getBuffer(next, { timeoutMs, maxBytes, headers, redirects: redirects - 1 }).then(resolve, reject);
         return;
       }
@@ -27,7 +46,7 @@ function getBuffer(url, { timeoutMs = 8000, maxBytes = 4 * 1024 * 1024, headers 
         res.resume();
         const err = new Error(`HTTP ${statusCode}`);
         err.statusCode = statusCode;
-        reject(err);
+        finish(err);
         return;
       }
       const chunks = [];
@@ -35,15 +54,27 @@ function getBuffer(url, { timeoutMs = 8000, maxBytes = 4 * 1024 * 1024, headers 
       res.on('data', (c) => {
         size += c.length;
         if (size > maxBytes) {
-          req.destroy(new Error('response too large'));
+          finish(new Error('response too large'));
+          req.destroy();
           return;
         }
         chunks.push(c);
       });
-      res.on('end', () => resolve(Buffer.concat(chunks)));
+      res.on('end', () => finish(null, Buffer.concat(chunks)));
+      // A server that closes the connection part-way through an answer
+      // gives no 'end' and no request error, only these.
+      res.on('aborted', () => finish(new Error('connection closed')));
+      res.on('error', (e) => finish(e));
+      res.on('close', () => finish(new Error('connection closed')));
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', reject);
+    req.on('error', (e) => finish(e));
+    req.on('close', () => finish(new Error('connection closed')));
+    // The socket timeout only measures silence; this caps the whole request.
+    deadline = setTimeout(() => {
+      finish(new Error('timeout'));
+      req.destroy();
+    }, timeoutMs * 2);
   });
 }
 

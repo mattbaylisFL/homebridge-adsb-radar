@@ -8,24 +8,46 @@ const { distanceNm, bearingDeg } = require('./geo');
 function getJson(url, timeoutMs) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https:') ? https : http;
+    // Every way a request can end leads here, and only the first one counts.
+    let done = false;
+    let deadline = null;
+    const finish = (err, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(deadline);
+      if (err) reject(err);
+      else resolve(value);
+    };
     const req = lib.get(url, { timeout: timeoutMs, headers: { Accept: 'application/json' } }, (res) => {
       if (res.statusCode !== 200) {
         res.resume();
-        reject(new Error(`HTTP ${res.statusCode}`));
+        finish(new Error(`HTTP ${res.statusCode}`));
         return;
       }
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
         try {
-          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+          finish(null, JSON.parse(Buffer.concat(chunks).toString('utf8')));
         } catch (e) {
-          reject(new Error('invalid JSON'));
+          finish(new Error('invalid JSON'));
         }
       });
+      // A receiver that closes the connection part-way through an answer
+      // gives no 'end' and no request error, only these.
+      res.on('aborted', () => finish(new Error('connection closed')));
+      res.on('error', (e) => finish(e));
+      res.on('close', () => finish(new Error('connection closed')));
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', reject);
+    req.on('error', (e) => finish(e));
+    req.on('close', () => finish(new Error('connection closed')));
+    // The socket timeout only measures silence. This caps the whole request,
+    // so an answer that trickles in can not hold a poll open for ever.
+    deadline = setTimeout(() => {
+      finish(new Error('timeout'));
+      req.destroy();
+    }, timeoutMs * 2);
   });
 }
 
@@ -121,9 +143,15 @@ class AircraftFeed extends EventEmitter {
   async start() {
     this.stopped = false;
     if (!this.hasLocation()) await this.loadReceiverLocation();
+    if (this.stopped) return;
     const tick = async () => {
-      await this.poll();
-      this.timer = setTimeout(tick, this.pollMs);
+      try {
+        await this.poll();
+      } catch (e) {
+        // Whatever goes wrong in one poll, the next one still runs.
+        this.log.debug(`Feed update failed (${e.message}).`);
+      }
+      if (!this.stopped) this.timer = setTimeout(tick, this.pollMs);
     };
     tick();
   }
@@ -137,7 +165,7 @@ class AircraftFeed extends EventEmitter {
   async loadReceiverLocation() {
     try {
       const r = await getJson(this.receiverUrl, 4000);
-      if (Number.isFinite(r.lat) && Number.isFinite(r.lon)) this.setLocation(r.lat, r.lon, 'the receiver');
+      if (r && Number.isFinite(r.lat) && Number.isFinite(r.lon)) this.setLocation(r.lat, r.lon, 'the receiver');
     } catch (e) {
       this.log.debug(`receiver.json not available (${e.message}).`);
     }
@@ -154,6 +182,7 @@ class AircraftFeed extends EventEmitter {
     let data;
     try {
       data = await getJson(this.aircraftUrl, Math.min(4000, this.pollMs * 3));
+      if (!data || typeof data !== 'object') throw new Error('unexpected answer');
     } catch (e) {
       this.failures += 1;
       if (this.failures === 5) {
@@ -172,8 +201,8 @@ class AircraftFeed extends EventEmitter {
     let tracked = 0;
     const list = [];
     const seenHex = new Set();
-    for (const a of data.aircraft || []) {
-      if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon)) continue;
+    for (const a of Array.isArray(data.aircraft) ? data.aircraft : []) {
+      if (!a || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) continue;
       if (a.seen_pos != null && a.seen_pos > this.maxAgeSec) continue;
       const onGround = a.alt_baro === 'ground';
       const alt = onGround ? 0 : (Number.isFinite(a.alt_baro) ? a.alt_baro : (Number.isFinite(a.alt_geom) ? a.alt_geom : null));

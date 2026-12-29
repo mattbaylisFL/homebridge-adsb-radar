@@ -44,6 +44,7 @@ class AdsbRadarPlatform {
     this.holdMs = (this.config.overheadHoldSeconds == null ? 20 : this.config.overheadHoldSeconds) * 1000;
     this.overhead = false;
     this.overheadUntil = 0;
+    this.holdTimer = null;
     this.overheadNames = new Set();
 
     this.feed = new AircraftFeed({
@@ -64,6 +65,8 @@ class AdsbRadarPlatform {
     api.on('didFinishLaunching', () => this.launch());
     api.on('shutdown', () => {
       this.feed.stop();
+      if (this.holdTimer) clearTimeout(this.holdTimer);
+      this.holdTimer = null;
       if (this.radar) this.radar.stop();
       if (this.weather) this.weather.stop();
       if (this.camera) this.camera.shutdown();
@@ -163,6 +166,10 @@ class AdsbRadarPlatform {
       this.log.info(`Radar camera "${name}" published. Add it in the Home app with this bridge's PIN (Add Accessory > More options).`);
     }
 
+    // Only changes are sent after this, so the starting state is sent once
+    // here. Without it a sensor that was on before a restart would stay on.
+    this.pushOverhead();
+
     this.feed.on('update', () => this.onUpdate());
     this.feed.on('online', (on) => this.onOnline(on));
     this.feed.start().then(() => {
@@ -201,7 +208,9 @@ class AdsbRadarPlatform {
 
     const near = this.feed.hasLocation() ? this.feed.within(this.overheadRadiusNm, this.overheadMaxAltFt) : [];
     if (near.length) {
-      this.overheadUntil = now + this.holdMs;
+      // The sensors stay on for the hold time after the last sighting, and
+      // never for less than a few polls, so a hold time of zero still works.
+      this.overheadUntil = now + Math.max(this.holdMs, this.feed.pollMs * 2.5);
       for (const a of near) {
         const id = a.flight || a.reg || a.hex;
         if (!this.overheadNames.has(id)) {
@@ -210,16 +219,41 @@ class AdsbRadarPlatform {
         }
       }
     }
+    this.refreshOverhead();
+  }
+
+  /**
+   * Works out whether the overhead sensors should be on, and sets a timer
+   * for the end of the hold time. The timer matters when the receiver stops
+   * answering: no further update arrives then, and the sensors would
+   * otherwise stay on until it came back.
+   */
+  refreshOverhead() {
+    const now = Date.now();
     const active = now < this.overheadUntil;
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+    if (active) {
+      this.holdTimer = setTimeout(() => {
+        this.holdTimer = null;
+        this.refreshOverhead();
+      }, this.overheadUntil - now + 10);
+    }
     if (active !== this.overhead) {
       this.overhead = active;
       if (!active) this.overheadNames.clear();
-      if (this.overheadService) {
-        const C = hap.Characteristic.OccupancyDetected;
-        this.overheadService.updateCharacteristic(C, active ? C.OCCUPANCY_DETECTED : C.OCCUPANCY_NOT_DETECTED);
-      }
-      if (this.motionService) this.motionService.updateCharacteristic(hap.Characteristic.MotionDetected, active);
+      this.pushOverhead();
     }
+  }
+
+  /** Sends the current overhead state to the occupancy and motion sensors. */
+  pushOverhead() {
+    const { hap } = this.api;
+    if (this.overheadService) {
+      const C = hap.Characteristic.OccupancyDetected;
+      this.overheadService.updateCharacteristic(C, this.overhead ? C.OCCUPANCY_DETECTED : C.OCCUPANCY_NOT_DETECTED);
+    }
+    if (this.motionService) this.motionService.updateCharacteristic(hap.Characteristic.MotionDetected, this.overhead);
   }
 }
 

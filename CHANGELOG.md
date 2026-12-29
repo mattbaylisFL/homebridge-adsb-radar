@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.6
+- The overhead sensors now switch off at the end of the hold time even when the receiver has stopped answering. Before, they could stay on until the receiver came back.
+- A sensor that was on when Homebridge restarted is switched off at start-up instead of staying on.
+- A receiver or outside service that closes the connection in the middle of an answer no longer stops all further updates until a restart.
+- An unusable answer from the receiver can no longer stop the updates, and nothing is requested after Homebridge shuts down.
+- An overhead hold time of 0 now works: the sensors switch off a few seconds after the last sighting.
+
 ## 0.10.5
 - Declares HomeKit (HAP) support in the package keywords, which the Homebridge plugin checks require. No change to how the plugin runs.
 

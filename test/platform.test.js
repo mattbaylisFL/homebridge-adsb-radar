@@ -104,3 +104,73 @@ test('sensors can be switched off', async () => {
     await rx.close();
   }
 });
+
+const overheadPlane = { hex: 'abc123', flight: 'N012SP', t: 'C172', lat: HOME.lat + 0.01, lon: HOME.lon, alt_baro: 1100, gs: 95, track: 70, seen_pos: 1 };
+
+test('the overhead sensors switch off at the end of the hold time when the receiver stops answering', async () => {
+  const rx = await mockReceiver({ aircraft: [overheadPlane] });
+  const api = fakeApi();
+  register(api);
+  // eslint-disable-next-line new-cap
+  const platform = new api.plugin.ctor(recordingLog(), { ...offline, receiverUrl: rx.url, latitude: HOME.lat, longitude: HOME.lon, pollSeconds: 1, overheadHoldSeconds: 1 }, api);
+  const C = hap.Characteristic;
+  try {
+    api.emit('didFinishLaunching');
+    await wait(400);
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 1);
+    assert.equal(platform.motionService.getCharacteristic(C.MotionDetected).value, true);
+    // The receiver goes quiet. It takes five failed polls before the feed reports it
+    // offline, which is longer than the hold time, so no update arrives to end the hold.
+    rx.state.fault = 'cut';
+    await wait(2600);
+    assert.equal(platform.feed.online, true, 'the feed has not been declared offline yet');
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 0);
+    assert.equal(platform.motionService.getCharacteristic(C.MotionDetected).value, false);
+  } finally {
+    api.emit('shutdown');
+    await rx.close();
+  }
+});
+
+test('a sensor left on before a restart is switched off at start-up', async () => {
+  const rx = await mockReceiver({ aircraft: [] });
+  const api = fakeApi();
+  register(api);
+  // eslint-disable-next-line new-cap
+  const platform = new api.plugin.ctor(recordingLog(), { ...offline, receiverUrl: rx.url, latitude: HOME.lat, longitude: HOME.lon }, api);
+  const C = hap.Characteristic;
+  // Homebridge hands back the accessory as it was saved, with the sensor still on.
+  const saved = new FakeAccessory('Aircraft Overhead', hap.uuid.generate('homebridge-adsb-radar:overhead'));
+  saved.addService(hap.Service.OccupancySensor, 'Aircraft Overhead').updateCharacteristic(C.OccupancyDetected, 1);
+  platform.configureAccessory(saved);
+  try {
+    api.emit('didFinishLaunching');
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 0);
+    assert.equal(platform.motionService.getCharacteristic(C.MotionDetected).value, false);
+    await wait(300);
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 0);
+  } finally {
+    api.emit('shutdown');
+    await rx.close();
+  }
+});
+
+test('a hold time of zero still reports an aircraft overhead', async () => {
+  const rx = await mockReceiver({ aircraft: [overheadPlane] });
+  const api = fakeApi();
+  register(api);
+  // eslint-disable-next-line new-cap
+  const platform = new api.plugin.ctor(recordingLog(), { ...offline, receiverUrl: rx.url, latitude: HOME.lat, longitude: HOME.lon, pollSeconds: 1, overheadHoldSeconds: 0, camera: false }, api);
+  const C = hap.Characteristic;
+  try {
+    api.emit('didFinishLaunching');
+    await wait(400);
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 1);
+    rx.state.aircraft = [];
+    await wait(3800); // off a few polls after the last sighting
+    assert.equal(platform.overheadService.getCharacteristic(C.OccupancyDetected).value, 0);
+  } finally {
+    api.emit('shutdown');
+    await rx.close();
+  }
+});
