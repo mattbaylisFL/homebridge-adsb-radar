@@ -1,6 +1,10 @@
 <p align="center"><img src="branding/icon.png" width="128" alt="ADS-B Radar icon"></p>
 
-<p align="center"><a href="https://github.com/mattbaylisFL/homebridge-adsb-radar/actions/workflows/ci.yml"><img src="https://github.com/mattbaylisFL/homebridge-adsb-radar/actions/workflows/ci.yml/badge.svg" alt="CI"></a></p>
+<p align="center">
+  <a href="https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-adsb-radar.json&style=flat&logo=homebridge&logoColor=white" alt="Certified by Homebridge"></a>
+  <a href="https://www.npmjs.com/package/homebridge-adsb-radar"><img src="https://img.shields.io/npm/v/homebridge-adsb-radar" alt="npm version"></a>
+  <a href="https://github.com/mattbaylisFL/homebridge-adsb-radar/actions/workflows/ci.yml"><img src="https://github.com/mattbaylisFL/homebridge-adsb-radar/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
 # homebridge-adsb-radar
 
